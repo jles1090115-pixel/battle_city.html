@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Battle City HTML5</title>
+<style>
+body { margin:0; background:#111; overflow:hidden; }
+canvas { background:#222; display:block; margin:auto; }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+canvas.width = 800;
+canvas.height = 600;
+
+const TILE = 40;
+
+let gameOver = false;
+
+const map = [
+"####################",
+"#........##........#",
+"#..##..##..##..##..#",
+"#..................#",
+"#..##..######..##..#",
+"#........E.........#",
+"####################"
+];
+
+function drawMap() {
+    for (let r = 0; r < map.length; r++) {
+        for (let c = 0; c < map[r].length; c++) {
+            let tile = map[r][c];
+            if (tile === "#") {
+                ctx.fillStyle = "brown";
+                ctx.fillRect(c*TILE, r*TILE, TILE, TILE);
+            }
+            if (tile === "E") {
+                ctx.fillStyle = "gold";
+                ctx.fillRect(c*TILE, r*TILE, TILE, TILE);
+            }
+        }
+    }
+}
+
+class Tank {
+    constructor(x, y, color, isEnemy=false) {
+        this.x = x;
+        this.y = y;
+        this.size = 36;
+        this.color = color;
+        this.speed = 2;
+        this.bullets = [];
+        this.direction = "right";
+        this.isEnemy = isEnemy;
+    }
+
+    move(dx, dy) {
+        this.x += dx;
+        this.y += dy;
+    }
+
+    shoot() {
+        this.bullets.push({
+            x: this.x + this.size/2,
+            y: this.y + this.size/2,
+            dir: this.direction
+        });
+    }
+
+    update() {
+        if (this.isEnemy && Math.random() < 0.01) {
+            const dirs = ["up","down","left","right"];
+            this.direction = dirs[Math.floor(Math.random()*4)];
+        }
+
+        if (this.isEnemy && Math.random() < 0.01) {
+            this.shoot();
+        }
+
+        if (this.isEnemy) {
+            if (this.direction === "up") this.move(0,-this.speed);
+            if (this.direction === "down") this.move(0,this.speed);
+            if (this.direction === "left") this.move(-this.speed,0);
+            if (this.direction === "right") this.move(this.speed,0);
+        }
+
+        this.bullets.forEach(b => {
+            if (b.dir === "up") b.y -= 5;
+            if (b.dir === "down") b.y += 5;
+            if (b.dir === "left") b.x -= 5;
+            if (b.dir === "right") b.x += 5;
+        });
+    }
+
+    draw() {
+        ctx.fillStyle = this.color;
+        ctx.fillRect(this.x, this.y, this.size, this.size);
+
+        ctx.fillStyle = "white";
+        this.bullets.forEach(b => {
+            ctx.fillRect(b.x, b.y, 6, 6);
+        });
+    }
+}
+
+let player = new Tank(100, 300, "lime");
+let enemies = [
+    new Tank(600,100,"red",true),
+    new Tank(600,300,"red",true)
+];
+
+document.addEventListener("keydown", e => {
+    if (e.key === "w") { player.move(0,-player.speed); player.direction="up";}
+    if (e.key === "s") { player.move(0,player.speed); player.direction="down";}
+    if (e.key === "a") { player.move(-player.speed,0); player.direction="left";}
+    if (e.key === "d") { player.move(player.speed,0); player.direction="right";}
+    if (e.key === " ") player.shoot();
+});
+
+function checkCollisions() {
+    player.bullets.forEach((b, bi) => {
+        enemies.forEach((enemy, ei) => {
+            if (b.x < enemy.x+enemy.size &&
+                b.x+6 > enemy.x &&
+                b.y < enemy.y+enemy.size &&
+                b.y+6 > enemy.y) {
+                enemies.splice(ei,1);
+                player.bullets.splice(bi,1);
+            }
+        });
+    });
+
+    enemies.forEach(enemy => {
+        enemy.bullets.forEach(b => {
+            if (b.x < player.x+player.size &&
+                b.x+6 > player.x &&
+                b.y < player.y+player.size &&
+                b.y+6 > player.y) {
+                gameOver = true;
+            }
+        });
+    });
+}
+
+function gameLoop() {
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+
+    drawMap();
+
+    player.update();
+    player.draw();
+
+    enemies.forEach(e => {
+        e.update();
+        e.draw();
+    });
+
+    checkCollisions();
+
+    if (gameOver) {
+        ctx.fillStyle = "white";
+        ctx.font = "50px Arial";
+        ctx.fillText("GAME OVER", 250,300);
+        return;
+    }
+
+    requestAnimationFrame(gameLoop);
+}
+
+gameLoop();
+</script>
+</body>
+</html>
